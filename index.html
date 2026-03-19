@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Maker Pro v1.0</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Petit ajout pour cacher les étapes */
+        .hidden { display: none; }
+        .btn-blue { cursor: pointer; border: none; padding: 15px 30px; border-radius: 8px; background: #1e90ff; color: white; font-weight: bold; transition: 0.3s; }
+        .btn-blue:hover { background: #0077e6; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="step1">
+            <h1 style="margin-top: 150px; font-size: 2.5rem;">Créez votre bot avec toutes les commandes</h1>
+            <p style="opacity: 0.8; margin-bottom: 30px;">Rapide. Gratuit. Puissant.</p>
+            <button class="btn-blue" onclick="showStep(2)">Commencez gratuitement</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h1 style="margin-top: 100px;">Connectez votre compte Discord</h1>
+            <p>Nous allons vérifier si vous avez rejoint le serveur support.</p>
+            
+            <button class="btn-blue" id="btnDiscord" onclick="startDiscordAuth()">
+                Continuez sur Discord
+            </button>
+        </div>
+
+        <div id="step3" class="hidden">
+            <div class="config-card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2 style="margin: 0;">Tableau de bord</h2>
+                    <button class="btn-blue" id="addBotBtn" onclick="enableInputs()" style="padding: 10px 20px; font-size: 0.9rem;">Ajouter votre bot</button>
+                </div>
+                <hr style="opacity: 0.1; margin: 25px 0;">
+                
+                <div id="formContainer" style="opacity: 0.3; pointer-events: none;">
+                    <p style="text-align: left; font-weight: 500;">Entrez les informations de votre bot :</p>
+                    <input type="text" id="clientId" placeholder="Client ID du Bot" style="width: 100%; padding: 10px; margin: 10px 0;">
+                    <input type="password" id="token" placeholder="Token du Bot" style="width: 100%; padding: 10px; margin: 10px 0;">
+                    <div style="text-align: left; margin-top: 25px;">
+                        <button class="btn-blue" onclick="verifyToken()">Vérifier le Bot</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="step4" class="hidden">
+            <div id="botProfile">
+                <img id="botAvatar" src="https://cdn-icons-png.flaticon.com/512/4712/4712035.png" width="120" style="margin-top: 50px; border-radius: 50%;">
+                <h1 id="botNameDisplay" style="margin: 10px 0;">Chargement...</h1>
+            </div>
+            
+            <p style="margin-bottom: 20px;">Statut : <span id="statusText" style="color: #e74c3c; font-weight: bold;">Hors ligne ❌</span></p>
+            
+            <button class="btn-blue" id="powerBtn" onclick="toggleBot()" style="background-color: #28a745;">Allumer le Bot</button>
+
+            <div id="panel" class="hidden" style="margin-top: 30px; background: #222; padding: 20px; border-radius: 10px;">
+                <h2 style="color: #1e90ff;">Préfixe actuel : [ ! ]</h2>
+                <hr style="opacity: 0.1; margin: 15px 0;">
+                <p>✅ <b>Modération activée</b> (!ban, !kick, !clear)</p>
+                <p>✅ <b>Économie activée</b> (!work, !money, !pay)</p>
+                <p>✅ <b>Tickets activés</b> (!setticket)</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isBotRunning = false;
+
+        // Fonction pour changer d'étape
+        function showStep(s) {
+            document.querySelectorAll('.container > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById('step' + s).classList.remove('hidden');
+        }
+
+        // REDIRECTION VERS L'AUTH DISCORD (SERVER.JS)
+        function startDiscordAuth() {
+            window.location.href = "/login";
+        }
+
+        // AU CHARGEMENT : ON VERIFIE SI L'AUTH A REUSSI
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('auth') === 'success') {
+                showStep(3); // On passe au Dashboard
+            } else if (urlParams.get('error') === 'not_in_guild') {
+                alert("❌ Erreur : Vous n'êtes pas sur le serveur support !");
+                showStep(2);
+            }
+        }
+
+        function enableInputs() {
+            document.getElementById('formContainer').style.opacity = "1";
+            document.getElementById('formContainer').style.pointerEvents = "auto";
+            document.getElementById('addBotBtn').style.display = "none";
+        }
+
+        function verifyToken() {
+            const tk = document.getElementById('token').value;
+            if(tk.length > 40) {
+                alert("Analyse du bot réussie !");
+                showStep(4);
+            } else {
+                alert("Token invalide.");
+            }
+        }
+
+        function toggleBot() {
+            const btn = document.getElementById('powerBtn');
+            const tokenValue = document.getElementById('token').value;
+
+            if (!isBotRunning) {
+                btn.innerText = "Connexion...";
+                fetch('/login-bot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: tokenValue })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        isBotRunning = true;
+                        document.getElementById('botNameDisplay').innerText = data.botName;
+                        document.getElementById('statusText').innerHTML = '<span style="color: #2ecc71;">En ligne ✅</span>';
+                        document.getElementById('panel').classList.remove('hidden');
+                        btn.innerText = "Éteindre";
+                        btn.style.backgroundColor = "#e74c3c";
+                    } else {
+                        btn.innerText = "Allumer le Bot";
+                        alert("Erreur Token : " + data.error);
+                    }
+                });
+            } else {
+                isBotRunning = false;
+                document.getElementById('statusText').innerHTML = '<span style="color: #e74c3c;">Hors ligne ❌</span>';
+                document.getElementById('panel').classList.add('hidden');
+                btn.innerText = "Allumer le Bot";
+                btn.style.backgroundColor = "#28a745";
+            }
+        }
+    </script>
+</body>
+</html>
